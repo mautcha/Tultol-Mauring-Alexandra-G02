@@ -55,7 +55,19 @@ Tultol is a Django-based indoor mall navigation web application for Metro Cebu m
    ```
    Open `http://127.0.0.1:8000/`.
 
-7. **Run automated tests (uses in-memory SQLite):**
+7. **Run automated tests (uses in-memory SQLite automatically):**
    ```bash
+   # Run the full test suite (accounts, dashboard, and directory)
    python manage.py test
+
+   # Run with verbose output
+   python manage.py test -v 2
+
+   # Run only the core feature (directory) tests
+   python manage.py test directory -v 2
    ```
+
+## Hardening & Quality (Project Development 3)
+- **Server-Side Validation:** All forms (`MallForm`, `FloorForm`, `StoreForm`, `SavedStoreForm`, `ProfileForm`) and models enforce constraints (`MinValueValidator`/`MaxValueValidator`, `RegexValidator`, `MinLengthValidator`, `unique_together`).
+- **Security & Access Control:** `@login_required` and `@role_required` on views, user-scoped `get_object_or_404(..., user=request.user)`, CSRF tokens, POST-only deletes with confirmation dialogs, and validated `?next=` redirects.
+- **Error Handling & Integrity:** Custom `404.html`, `403.html`, and `500.html` pages when `DEBUG=False`, plus `transaction.atomic()` around multi-step saves.
