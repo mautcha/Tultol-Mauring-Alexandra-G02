@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block title %}Access Denied (403) - Tultol{% endblock %}
+
+{% block content %}
+<div class="card" style="text-align: center;">
+    <div style="font-size: 48px; margin-bottom: 8px;">🔒</div>
+    <h2>403 — Access Denied</h2>
+    <p class="card-subtitle">
+        You do not have permission to access this page or perform this action.
+    </p>
+    <a href="{% url 'root' %}" class="btn-submit" style="display: inline-block; width: auto; padding: 10px 24px; text-decoration: none;">
+        Return Home
+    </a>
+</div>
+{% endblock %}

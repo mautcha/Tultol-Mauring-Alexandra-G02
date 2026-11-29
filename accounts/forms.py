@@ -137,8 +137,9 @@ class ProfileForm(forms.ModelForm):
             if photo.size > 2 * 1024 * 1024:
                 raise ValidationError("Profile photo must be smaller than 2 MB.")
             content_type = getattr(photo, 'content_type', '')
-            if content_type and not content_type.startswith('image/'):
-                raise ValidationError("Please upload a valid image file.")
+            allowed_types = ('image/jpeg', 'image/png', 'image/gif', 'image/webp')
+            if content_type and content_type not in allowed_types:
+                raise ValidationError("Only JPEG, PNG, GIF, or WebP images are allowed.")
         return photo
 
     def save(self, commit=True):

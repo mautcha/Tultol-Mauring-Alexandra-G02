@@ -45,7 +45,7 @@
 
         <div class="form-group">
             <label for="{{ form.profile_photo.id_for_label }}">{{ form.profile_photo.label }}</label>
-            {% if profile.profile_photo %}
+            {% if profile.photo_exists %}
                 <div style="margin-bottom: 8px;">
                     <img src="{{ profile.profile_photo.url }}" alt="Current Photo"
                          style="width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 1px solid #cbd5e1;">
