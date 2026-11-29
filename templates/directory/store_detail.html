@@ -39,7 +39,7 @@
                 </div>
                 <div style="display: flex; gap: 8px;">
                     <a href="{% url 'directory:saved_update' saved_entry.pk %}" class="btn-secondary">Edit Note</a>
-                    <form method="post" action="{% url 'directory:saved_delete' saved_entry.pk %}" style="display: inline;">
+                    <form method="post" action="{% url 'directory:saved_delete' saved_entry.pk %}" style="display: inline;" onsubmit="return confirm('Remove {{ store.name }} from your saved stores?');">
                         {% csrf_token %}
                         <button type="submit" class="btn-danger">Remove</button>
                     </form>
