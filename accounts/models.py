@@ -15,6 +15,11 @@ class Profile(models.Model):
     contact_number = models.CharField(max_length=20, blank=True)
     profile_photo = models.ImageField(upload_to='profile_photos/', blank=True, null=True)
 
+    @property
+    def photo_exists(self):
+        """Return True only when a profile photo is set and its file exists in storage."""
+        return bool(self.profile_photo) and self.profile_photo.storage.exists(self.profile_photo.name)
+
     def __str__(self):
         return f"{self.user.username} ({self.get_role_display()})"
 

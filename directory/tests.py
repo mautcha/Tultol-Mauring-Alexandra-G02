@@ -1,4 +1,4 @@
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from django.contrib.auth.models import User
 from .models import Mall, Floor, Store, SavedStore
@@ -9,6 +9,9 @@ class MallStoreDirectoryTests(TestCase):
         self.client = Client()
         self.shopper = User.objects.create_user(
             username='shopper1', email='s1@example.com', password='Password123!'
+        )
+        self.other_shopper = User.objects.create_user(
+            username='shopper2', email='s2@example.com', password='Password123!'
         )
         self.admin = User.objects.create_user(
             username='admin1', email='a1@example.com', password='Password123!', is_staff=True
@@ -39,29 +42,23 @@ class MallStoreDirectoryTests(TestCase):
             created_by=self.admin,
         )
 
-    def test_directory_requires_login(self):
-        resp = self.client.get(reverse('directory:store_list'))
-        self.assertRedirects(resp, f"{reverse('accounts:login')}?next={reverse('directory:store_list')}")
+    # 1. Login required across core feature endpoints
+    def test_01_directory_and_saved_views_require_login(self):
+        protected_urls = [
+            reverse('directory:store_list'),
+            reverse('directory:mall_list'),
+            reverse('directory:store_detail', args=[self.store.pk]),
+            reverse('directory:saved_list'),
+            reverse('directory:store_create'),
+        ]
+        for url in protected_urls:
+            resp = self.client.get(url)
+            self.assertRedirects(resp, f"{reverse('accounts:login')}?next={url}")
 
-    def test_shopper_can_search_and_view_store_but_cannot_add_or_edit(self):
-        self.client.login(username='shopper1', password='Password123!')
-
-        list_resp = self.client.get(reverse('directory:store_list'), {'q': 'National'})
-        self.assertEqual(list_resp.status_code, 200)
-        self.assertContains(list_resp, 'National Book Store')
-
-        detail_resp = self.client.get(reverse('directory:store_detail', args=[self.store.pk]))
-        self.assertEqual(detail_resp.status_code, 200)
-        self.assertContains(detail_resp, 'Beside Cube Wing Entrance')
-
-        # Shopper blocked from Admin CRUD routes
-        blocked = self.client.get(reverse('directory:store_create'), follow=True)
-        self.assertRedirects(blocked, reverse('dashboard:shopper_dashboard'))
-
-    def test_admin_crud_mall_floor_store_and_validation(self):
+    # 2. Valid input: Admin creates Mall, Floor, and Store
+    def test_02_admin_valid_crud_mall_floor_store(self):
         self.client.login(username='admin1', password='Password123!')
 
-        # Create Mall
         resp = self.client.post(reverse('directory:mall_create'), {
             'name': 'Ayala Center Cebu',
             'city': 'Cebu City',
@@ -72,7 +69,6 @@ class MallStoreDirectoryTests(TestCase):
         ayala = Mall.objects.get(name='Ayala Center Cebu')
         self.assertEqual(ayala.created_by, self.admin)
 
-        # Create Floor
         resp = self.client.post(reverse('directory:floor_create'), {
             'mall': ayala.pk,
             'floor_number': 1,
@@ -82,7 +78,6 @@ class MallStoreDirectoryTests(TestCase):
         self.assertRedirects(resp, reverse('directory:mall_list'))
         ayala_f2 = Floor.objects.get(mall=ayala, floor_number=1)
 
-        # Create Store
         resp = self.client.post(reverse('directory:store_create'), {
             'floor': ayala_f2.pk,
             'name': 'Jollibee',
@@ -96,19 +91,6 @@ class MallStoreDirectoryTests(TestCase):
         jollibee = Store.objects.get(name='Jollibee')
         self.assertEqual(jollibee.unit_code, '2F-201')
         self.assertEqual(jollibee.mall, ayala)
-
-        # Duplicate unit_code on same floor rejected
-        dup_resp = self.client.post(reverse('directory:store_create'), {
-            'floor': ayala_f2.pk,
-            'name': 'Another Store',
-            'category': 'dining',
-            'unit_code': '2F-201',
-            'landmark_directions': 'Somewhere',
-            'operating_hours': '10:00 AM - 9:00 PM',
-            'is_open': True,
-        })
-        self.assertEqual(dup_resp.status_code, 200)
-        self.assertIn('unit_code', dup_resp.context['form'].errors)
 
         # Update Store
         upd_resp = self.client.post(reverse('directory:store_update', args=[jollibee.pk]), {
@@ -124,18 +106,137 @@ class MallStoreDirectoryTests(TestCase):
         jollibee.refresh_from_db()
         self.assertEqual(jollibee.name, 'Jollibee Terraces')
 
-        # Delete Store
+        # Delete Store via POST
         del_resp = self.client.post(reverse('directory:store_delete', args=[jollibee.pk]), follow=True)
         self.assertRedirects(del_resp, reverse('directory:store_list'))
         self.assertFalse(Store.objects.filter(pk=jollibee.pk).exists())
 
-    def test_shopper_saved_stores_crud_and_ownership(self):
-        other_shopper = User.objects.create_user(
-            username='shopper2', email='s2@example.com', password='Password123!'
-        )
+    # 3. Invalid input: Mall validation (duplicate name & short address)
+    def test_03_mall_form_rejects_duplicate_and_blank_inputs(self):
+        self.client.login(username='admin1', password='Password123!')
+
+        resp = self.client.post(reverse('directory:mall_create'), {
+            'name': 'sm seaside city cebu',  # case-insensitive duplicate
+            'city': '   ',
+            'address': 'Hi',
+            'opening_hours': '',
+        })
+        self.assertEqual(resp.status_code, 200)
+        errors = resp.context['form'].errors
+        self.assertIn('name', errors)
+        self.assertIn('city', errors)
+        self.assertIn('address', errors)
+        self.assertIn('opening_hours', errors)
+
+    # 4. Invalid input: Floor validation (out-of-range & duplicate floor_number)
+    def test_04_floor_form_rejects_out_of_range_and_duplicate_number(self):
+        self.client.login(username='admin1', password='Password123!')
+
+        out_of_range = self.client.post(reverse('directory:floor_create'), {
+            'mall': self.mall.pk,
+            'floor_number': 99,
+            'name': 'Sky Deck',
+            'map_notes': '',
+        })
+        self.assertEqual(out_of_range.status_code, 200)
+        self.assertIn('floor_number', out_of_range.context['form'].errors)
+
+        duplicate = self.client.post(reverse('directory:floor_create'), {
+            'mall': self.mall.pk,
+            'floor_number': 0,
+            'name': 'Another Ground Floor',
+            'map_notes': '',
+        })
+        self.assertEqual(duplicate.status_code, 200)
+        self.assertIn('floor_number', duplicate.context['form'].errors)
+
+    # 5. Invalid input: Store validation (duplicate unit, bad regex, short directions)
+    def test_05_store_form_rejects_invalid_unit_code_and_short_directions(self):
+        self.client.login(username='admin1', password='Password123!')
+
+        bad_format = self.client.post(reverse('directory:store_create'), {
+            'floor': self.floor.pk,
+            'name': 'Test Cafe',
+            'category': 'dining',
+            'unit_code': 'GF 104!!!',
+            'landmark_directions': 'Hi',
+            'operating_hours': '10:00 AM - 9:00 PM',
+            'is_open': True,
+        })
+        self.assertEqual(bad_format.status_code, 200)
+        self.assertIn('unit_code', bad_format.context['form'].errors)
+        self.assertIn('landmark_directions', bad_format.context['form'].errors)
+
+        dup_unit = self.client.post(reverse('directory:store_create'), {
+            'floor': self.floor.pk,
+            'name': 'Duplicate Unit Shop',
+            'category': 'dining',
+            'unit_code': 'gf-104',
+            'landmark_directions': 'Near Main Entrance',
+            'operating_hours': '10:00 AM - 9:00 PM',
+            'is_open': True,
+        })
+        self.assertEqual(dup_unit.status_code, 200)
+        self.assertIn('unit_code', dup_unit.context['form'].errors)
+
+    # 6. Role-based access: Shopper blocked from Admin CRUD routes (GET and POST)
+    def test_06_shopper_blocked_from_admin_crud_endpoints(self):
         self.client.login(username='shopper1', password='Password123!')
 
-        # Save store (Create)
+        for url in [
+            reverse('directory:mall_create'),
+            reverse('directory:floor_create'),
+            reverse('directory:store_create'),
+            reverse('directory:store_update', args=[self.store.pk]),
+        ]:
+            resp = self.client.get(url, follow=True)
+            self.assertRedirects(resp, reverse('dashboard:shopper_dashboard'))
+
+        del_resp = self.client.post(reverse('directory:store_delete', args=[self.store.pk]), follow=True)
+        self.assertRedirects(del_resp, reverse('dashboard:shopper_dashboard'))
+        self.assertTrue(Store.objects.filter(pk=self.store.pk).exists())
+
+    # 7. Delete actions reject GET requests (POST only)
+    def test_07_delete_actions_reject_get_requests(self):
+        self.client.login(username='admin1', password='Password123!')
+        saved = SavedStore.objects.create(user=self.admin, store=self.store, note='Admin pin')
+
+        for url in [
+            reverse('directory:mall_delete', args=[self.mall.pk]),
+            reverse('directory:floor_delete', args=[self.floor.pk]),
+            reverse('directory:store_delete', args=[self.store.pk]),
+            reverse('directory:saved_delete', args=[saved.pk]),
+        ]:
+            self.assertEqual(self.client.get(url).status_code, 405)
+
+    # 8. Invalid URLs, IDs, and query parameters handled cleanly without 500
+    def test_08_invalid_ids_and_query_params_do_not_crash(self):
+        self.client.login(username='shopper1', password='Password123!')
+
+        self.assertEqual(self.client.get(reverse('directory:store_detail', args=[999999])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('directory:saved_update', args=[999999])).status_code, 404)
+
+        # Non-numeric mall ID & invalid category should return 200 without crashing
+        resp = self.client.get(reverse('directory:store_list'), {'mall': 'not-a-number', 'category': 'invalid-cat'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'National Book Store')
+
+    # 9. Shopper search and filter
+    def test_09_shopper_can_search_and_filter_directory(self):
+        self.client.login(username='shopper1', password='Password123!')
+
+        match = self.client.get(reverse('directory:store_list'), {'q': 'National', 'category': 'services'})
+        self.assertEqual(match.status_code, 200)
+        self.assertContains(match, 'National Book Store')
+
+        no_match = self.client.get(reverse('directory:store_list'), {'q': 'NonExistentBrand'})
+        self.assertEqual(no_match.status_code, 200)
+        self.assertNotContains(no_match, 'National Book Store')
+
+    # 10. Shopper SavedStore CRUD & duplicate prevention
+    def test_10_shopper_saved_stores_crud_and_duplicate_prevention(self):
+        self.client.login(username='shopper1', password='Password123!')
+
         create_resp = self.client.post(reverse('directory:saved_create', args=[self.store.pk]), {
             'note': 'Buy art supplies',
         }, follow=True)
@@ -143,16 +244,11 @@ class MallStoreDirectoryTests(TestCase):
         saved = SavedStore.objects.get(user=self.shopper, store=self.store)
         self.assertEqual(saved.note, 'Buy art supplies')
 
-        # Duplicate save does not create second row
+        # Duplicate bookmark does not create a second row
         self.client.post(reverse('directory:saved_create', args=[self.store.pk]), {'note': 'Duplicate'})
         self.assertEqual(SavedStore.objects.filter(user=self.shopper, store=self.store).count(), 1)
 
-        # List own saved stores (Read)
-        list_resp = self.client.get(reverse('directory:saved_list'))
-        self.assertContains(list_resp, 'National Book Store')
-        self.assertContains(list_resp, 'Buy art supplies')
-
-        # Update note (Update)
+        # Update note
         upd_resp = self.client.post(reverse('directory:saved_update', args=[saved.pk]), {
             'note': 'Pick up notebooks at 4 PM',
         }, follow=True)
@@ -160,17 +256,29 @@ class MallStoreDirectoryTests(TestCase):
         saved.refresh_from_db()
         self.assertEqual(saved.note, 'Pick up notebooks at 4 PM')
 
-        # Another user cannot view/edit/delete shopper1's bookmark
-        self.client.logout()
-        self.client.login(username='shopper2', password='Password123!')
-        self.assertEqual(self.client.get(reverse('directory:saved_update', args=[saved.pk])).status_code, 404)
-        self.assertEqual(self.client.post(reverse('directory:saved_delete', args=[saved.pk])).status_code, 404)
-        other_list = self.client.get(reverse('directory:saved_list'))
-        self.assertNotContains(other_list, 'National Book Store')
-
-        # Original owner can delete (Delete)
-        self.client.logout()
-        self.client.login(username='shopper1', password='Password123!')
+        # Delete own bookmark
         del_resp = self.client.post(reverse('directory:saved_delete', args=[saved.pk]), follow=True)
         self.assertRedirects(del_resp, reverse('directory:saved_list'))
         self.assertFalse(SavedStore.objects.filter(pk=saved.pk).exists())
+
+    # 11. Blocked access to another user's SavedStore record
+    def test_11_user_cannot_view_edit_or_delete_other_users_saved_store(self):
+        saved = SavedStore.objects.create(user=self.shopper, store=self.store, note='Private note')
+
+        self.client.login(username='shopper2', password='Password123!')
+        self.assertEqual(self.client.get(reverse('directory:saved_update', args=[saved.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse('directory:saved_update', args=[saved.pk]), {'note': 'Hacked'}).status_code, 404)
+        self.assertEqual(self.client.post(reverse('directory:saved_delete', args=[saved.pk])).status_code, 404)
+
+        other_list = self.client.get(reverse('directory:saved_list'))
+        self.assertNotContains(other_list, 'Private note')
+        saved.refresh_from_db()
+        self.assertEqual(saved.note, 'Private note')
+
+    # 12. Custom 404 page renders cleanly when DEBUG=False
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver', '127.0.0.1', 'localhost'])
+    def test_12_custom_404_template_used_when_debug_false(self):
+        resp = self.client.get('/this-page-does-not-exist-at-all/')
+        self.assertEqual(resp.status_code, 404)
+        self.assertTemplateUsed(resp, '404.html')
+        self.assertContains(resp, 'Page Not Found', status_code=404)

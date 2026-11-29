@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Q
 from django.views.decorators.http import require_POST
 from dashboard.views import role_required
@@ -26,8 +27,11 @@ def store_list_view(request):
         )
     if mall_id.isdigit():
         stores = stores.filter(mall_id=int(mall_id))
-    if category:
+    valid_categories = {key for key, _ in Store.CATEGORY_CHOICES}
+    if category in valid_categories:
         stores = stores.filter(category=category)
+    else:
+        category = ''
 
     malls = Mall.objects.all()
     is_admin = getattr(getattr(request.user, 'profile', None), 'role', 'shopper') == 'admin' or request.user.is_superuser
@@ -198,10 +202,11 @@ def store_create_view(request):
     if request.method == 'POST':
         form = StoreForm(request.POST)
         if form.is_valid():
-            store = form.save(commit=False)
-            store.mall = store.floor.mall
-            store.created_by = request.user
-            store.save()
+            with transaction.atomic():
+                store = form.save(commit=False)
+                store.mall = store.floor.mall
+                store.created_by = request.user
+                store.save()
             messages.success(request, f"Store '{store.name}' added to {store.mall.name}.")
             return redirect('directory:store_list')
         messages.error(request, "Please fix the errors below.")
@@ -265,14 +270,19 @@ def saved_store_list_view(request):
 @login_required
 @require_POST
 def saved_store_create_view(request, store_pk):
-    """Bookmark a store for the logged-in user."""
+    """Bookmark a store for the logged-in user using server-side form validation."""
     store = get_object_or_404(Store, pk=store_pk)
-    note = request.POST.get('note', '').strip()[:200]
-    saved, created = SavedStore.objects.get_or_create(
-        user=request.user,
-        store=store,
-        defaults={'note': note},
-    )
+    form = SavedStoreForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Could not save store: note must be 200 characters or fewer.")
+        return redirect('directory:store_detail', pk=store.pk)
+
+    with transaction.atomic():
+        saved, created = SavedStore.objects.get_or_create(
+            user=request.user,
+            store=store,
+            defaults={'note': form.cleaned_data['note']},
+        )
     if created:
         messages.success(request, f"Saved '{store.name}' to your bookmarks.")
     else:

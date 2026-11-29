@@ -1,4 +1,5 @@
 from django import forms
+from django.db import transaction
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -69,10 +70,11 @@ class RegistrationForm(forms.ModelForm):
         # Hash the password with Django's built-in authentication system
         user.set_password(self.cleaned_data['password'])
         if commit:
-            user.save()
-            # Public registration always creates Shopper accounts
-            user.profile.role = 'shopper'
-            user.profile.save()
+            with transaction.atomic():
+                user.save()
+                # Public registration always creates Shopper accounts
+                user.profile.role = 'shopper'
+                user.profile.save()
         return user
 
 
@@ -137,18 +139,19 @@ class ProfileForm(forms.ModelForm):
             if photo.size > 2 * 1024 * 1024:
                 raise ValidationError("Profile photo must be smaller than 2 MB.")
             content_type = getattr(photo, 'content_type', '')
-            if content_type and not content_type.startswith('image/'):
-                raise ValidationError("Please upload a valid image file.")
+            allowed_types = ('image/jpeg', 'image/png', 'image/gif', 'image/webp')
+            if content_type and content_type not in allowed_types:
+                raise ValidationError("Only JPEG, PNG, GIF, or WebP images are allowed.")
         return photo
 
     def save(self, commit=True):
         profile = super().save(commit=False)
-        if self.user:
-            self.user.first_name = self.cleaned_data['first_name']
-            self.user.last_name = self.cleaned_data['last_name']
-            self.user.email = self.cleaned_data['email']
-            if commit:
-                self.user.save()
         if commit:
-            profile.save()
+            with transaction.atomic():
+                if self.user:
+                    self.user.first_name = self.cleaned_data['first_name']
+                    self.user.last_name = self.cleaned_data['last_name']
+                    self.user.email = self.cleaned_data['email']
+                    self.user.save()
+                profile.save()
         return profile
