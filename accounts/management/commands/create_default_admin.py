@@ -1,6 +1,7 @@
 import os
 from django.core.management.base import BaseCommand, CommandError
 from django.contrib.auth.models import User
+from django.db import transaction
 from accounts.models import Profile
 
 
@@ -22,18 +23,19 @@ class Command(BaseCommand):
                 "Admin password is required. Set ADMIN_PASSWORD in .env or pass --password."
             )
 
-        user, created = User.objects.get_or_create(
-            username=username,
-            defaults={'email': email, 'is_staff': True},
-        )
-        user.email = email
-        user.is_staff = True
-        user.set_password(password)
-        user.save()
+        with transaction.atomic():
+            user, created = User.objects.get_or_create(
+                username=username,
+                defaults={'email': email, 'is_staff': True},
+            )
+            user.email = email
+            user.is_staff = True
+            user.set_password(password)
+            user.save()
 
-        profile, _ = Profile.objects.get_or_create(user=user)
-        profile.role = 'admin'
-        profile.save()
+            profile, _ = Profile.objects.get_or_create(user=user)
+            profile.role = 'admin'
+            profile.save()
 
         action = "Created" if created else "Updated"
         self.stdout.write(self.style.SUCCESS(f"{action} Mall Admin account '{username}'."))

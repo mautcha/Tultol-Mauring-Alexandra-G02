@@ -18,12 +18,32 @@ class MallForm(forms.ModelForm):
 
     def clean_name(self):
         name = self.cleaned_data.get('name', '').strip()
+        if len(name) < 2:
+            raise ValidationError("Mall name must be at least 2 characters.")
         qs = Mall.objects.filter(name__iexact=name)
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
             raise ValidationError("A mall with this name already exists.")
         return name
+
+    def clean_city(self):
+        city = self.cleaned_data.get('city', '').strip()
+        if not city:
+            raise ValidationError("City is required.")
+        return city
+
+    def clean_address(self):
+        address = self.cleaned_data.get('address', '').strip()
+        if len(address) < 5:
+            raise ValidationError("Please enter a complete address (at least 5 characters).")
+        return address
+
+    def clean_opening_hours(self):
+        hours = self.cleaned_data.get('opening_hours', '').strip()
+        if not hours:
+            raise ValidationError("Opening hours are required.")
+        return hours
 
 
 class FloorForm(forms.ModelForm):
@@ -37,6 +57,12 @@ class FloorForm(forms.ModelForm):
             'name': forms.TextInput(attrs={'placeholder': 'e.g. Ground Floor'}),
             'map_notes': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Key wings, entrances, or landmarks on this floor'}),
         }
+
+    def clean_name(self):
+        name = self.cleaned_data.get('name', '').strip()
+        if len(name) < 2:
+            raise ValidationError("Floor name must be at least 2 characters.")
+        return name
 
     def clean(self):
         cleaned = super().clean()
@@ -68,8 +94,26 @@ class StoreForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['floor'].queryset = Floor.objects.select_related('mall').order_by('mall__name', 'floor_number')
 
+    def clean_name(self):
+        name = self.cleaned_data.get('name', '').strip()
+        if len(name) < 2:
+            raise ValidationError("Store name must be at least 2 characters.")
+        return name
+
     def clean_unit_code(self):
         return self.cleaned_data.get('unit_code', '').strip().upper()
+
+    def clean_landmark_directions(self):
+        directions = self.cleaned_data.get('landmark_directions', '').strip()
+        if len(directions) < 5:
+            raise ValidationError("Please provide at least 5 characters of landmark directions.")
+        return directions
+
+    def clean_operating_hours(self):
+        hours = self.cleaned_data.get('operating_hours', '').strip()
+        if not hours:
+            raise ValidationError("Operating hours are required.")
+        return hours
 
     def clean(self):
         cleaned = super().clean()

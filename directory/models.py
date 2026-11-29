@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator, MaxValueValidator, MinLengthValidator, RegexValidator
 
 
 class Mall(models.Model):
@@ -26,7 +27,10 @@ class Floor(models.Model):
     """Represents a navigable level inside a mall."""
 
     mall = models.ForeignKey(Mall, on_delete=models.CASCADE, related_name='floors')
-    floor_number = models.IntegerField(help_text="Use -1 for Basement, 0 for Ground, 1 for 2nd Floor, etc.")
+    floor_number = models.IntegerField(
+        validators=[MinValueValidator(-5), MaxValueValidator(20)],
+        help_text="Use -1 for Basement, 0 for Ground, 1 for 2nd Floor, etc. (-5 to 20)",
+    )
     name = models.CharField(max_length=80)
     map_notes = models.TextField(blank=True)
     created_by = models.ForeignKey(
@@ -58,8 +62,18 @@ class Store(models.Model):
     floor = models.ForeignKey(Floor, on_delete=models.CASCADE, related_name='stores')
     name = models.CharField(max_length=120)
     category = models.CharField(max_length=30, choices=CATEGORY_CHOICES, default='dining')
-    unit_code = models.CharField(max_length=30)
-    landmark_directions = models.TextField()
+    unit_code = models.CharField(
+        max_length=30,
+        validators=[
+            RegexValidator(
+                r'^[A-Za-z0-9-]+$',
+                'Unit code may only contain letters, numbers, and hyphens (e.g. GF-104).',
+            )
+        ],
+    )
+    landmark_directions = models.TextField(
+        validators=[MinLengthValidator(5, 'Please provide at least 5 characters of landmark directions.')]
+    )
     operating_hours = models.CharField(max_length=100, default='10:00 AM - 9:00 PM')
     is_open = models.BooleanField(default=True)
     created_by = models.ForeignKey(
