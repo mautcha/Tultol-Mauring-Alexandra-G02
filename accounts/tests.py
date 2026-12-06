@@ -39,9 +39,12 @@ class AccountAuthTests(TestCase):
 
     # --- Registration Tests ---
 
-    def test_root_landing_page_redirects_to_register(self):
+    def test_root_landing_page_loads_for_guests(self):
         response = self.client.get('/')
-        self.assertRedirects(response, self.register_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'landing.html')
+        self.assertContains(response, self.register_url)
+        self.assertContains(response, self.login_url)
 
     def test_registration_page_loads_without_role_field(self):
         response = self.client.get(self.register_url)

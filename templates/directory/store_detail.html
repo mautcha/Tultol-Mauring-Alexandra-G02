@@ -1,83 +1,97 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ store.name }} - Tultol{% endblock %}
+{% block title %}{{ store.name }} — Tultol{% endblock %}
 
-{% block content %}
-<div class="card card-wide">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
-        <div>
-            <span class="badge" style="margin-bottom: 8px;">{{ store.get_category_display }}</span>
-            <h2>{{ store.name }}</h2>
-            <p class="card-subtitle" style="margin-bottom: 0;">
-                {{ store.mall.name }} &bull; {{ store.floor.name }} &bull; Unit <strong>{{ store.unit_code }}</strong>
-            </p>
-        </div>
-        {% if is_admin %}
-            <div style="display: flex; gap: 8px;">
-                <a href="{% url 'directory:store_update' store.pk %}" class="btn-secondary">Edit Store</a>
-                <form method="post" action="{% url 'directory:store_delete' store.pk %}" style="display: inline;" onsubmit="return confirm('Delete {{ store.name }}?');">
-                    {% csrf_token %}
-                    <button type="submit" class="btn-danger">Delete</button>
-                </form>
+{% block full_content %}
+<main style="flex: 1;">
+    <section class="page-band page-band-white">
+        <div class="page-inner">
+            <div style="margin-bottom: 14px;">
+                <a href="{% url 'directory:store_list' %}" class="auth-link" style="font-size: 13.5px;">&larr; Back to Store Directory</a>
             </div>
-        {% endif %}
-    </div>
-
-    <div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; padding: 16px; margin-bottom: 18px;">
-        <h4 style="font-size: 14px; color: #0f766e; margin-bottom: 6px;">🧭 Indoor Landmark Directions</h4>
-        <p style="font-size: 15px; color: #0f172a; line-height: 1.5;">{{ store.landmark_directions }}</p>
-    </div>
-
-    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 18px;">
-        {% if saved_entry %}
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
                 <div>
-                    <strong style="font-size: 14px; color: #0f766e;">📌 Saved in your bookmarks</strong>
-                    {% if saved_entry.note %}
-                        <p style="font-size: 13px; color: #334155; margin-top: 4px;">Note: {{ saved_entry.note }}</p>
+                    <span class="badge" style="margin-bottom: 10px;">{{ store.get_category_display }}</span>
+                    <h2 style="font-size: 32px; color: var(--ink); margin-bottom: 6px;">{{ store.name }}</h2>
+                    <p style="font-size: 15px; color: var(--ink-muted);">
+                        {{ store.mall.name }} &middot; {{ store.floor.name }} &middot; Unit <strong>{{ store.unit_code }}</strong>
+                    </p>
+                </div>
+                {% if is_admin %}
+                    <div style="display: flex; gap: 8px;">
+                        <a href="{% url 'directory:store_update' store.pk %}" class="btn-secondary">Edit Store</a>
+                        <form method="post" action="{% url 'directory:store_delete' store.pk %}" style="display: inline;" onsubmit="return confirm('Delete {{ store.name }}?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-danger">Delete</button>
+                        </form>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <section class="page-band">
+        <div class="page-inner" style="display: grid; grid-template-columns: 1.4fr 0.6fr; gap: 48px; align-items: start;">
+            <div>
+                <div style="border-left: 4px solid var(--brand); padding-left: 22px; margin-bottom: 32px;">
+                    <div class="stat-label" style="color: var(--brand); margin-bottom: 8px;">How to Find This Store</div>
+                    <p style="font-size: 18px; color: var(--ink); line-height: 1.6;">{{ store.landmark_directions }}</p>
+                </div>
+
+                <div style="padding-top: 24px; border-top: 1px solid var(--border);">
+                    <div class="stat-label" style="margin-bottom: 10px;">Personal Bookmark</div>
+                    {% if saved_entry %}
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
+                            <div>
+                                <span class="badge badge-warm">Saved in your bookmarks</span>
+                                {% if saved_entry.note %}
+                                    <p style="font-size: 14.5px; color: var(--ink-muted); margin-top: 8px;">Note: {{ saved_entry.note }}</p>
+                                {% endif %}
+                            </div>
+                            <div style="display: flex; gap: 8px;">
+                                <a href="{% url 'directory:saved_update' saved_entry.pk %}" class="btn-secondary">Edit Note</a>
+                                <form method="post" action="{% url 'directory:saved_delete' saved_entry.pk %}" style="display: inline;" onsubmit="return confirm('Remove {{ store.name }} from your saved stores?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-danger">Remove</button>
+                                </form>
+                            </div>
+                        </div>
+                    {% else %}
+                        <form method="post" action="{% url 'directory:saved_create' store.pk %}" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                            {% csrf_token %}
+                            <input type="text" name="note" placeholder="Add an optional visit note (e.g. Pick up order)" style="flex: 1; min-width: 240px;">
+                            <button type="submit" class="btn-nav">Save Store</button>
+                        </form>
                     {% endif %}
                 </div>
-                <div style="display: flex; gap: 8px;">
-                    <a href="{% url 'directory:saved_update' saved_entry.pk %}" class="btn-secondary">Edit Note</a>
-                    <form method="post" action="{% url 'directory:saved_delete' saved_entry.pk %}" style="display: inline;" onsubmit="return confirm('Remove {{ store.name }} from your saved stores?');">
-                        {% csrf_token %}
-                        <button type="submit" class="btn-danger">Remove</button>
-                    </form>
-                </div>
             </div>
-        {% else %}
-            <form method="post" action="{% url 'directory:saved_create' store.pk %}" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                {% csrf_token %}
-                <input type="text" name="note" placeholder="Optional visit note (e.g. Pick up order)" style="flex: 1; min-width: 200px;">
-                <button type="submit" class="btn-nav" style="border: none; cursor: pointer;">📌 Save Store</button>
-            </form>
-        {% endif %}
-    </div>
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;">
-            <label>Floor &amp; Wing Notes</label>
-            <p style="font-size: 14px; color: #334155;">{{ store.floor.name }}</p>
-            {% if store.floor.map_notes %}
-                <p style="font-size: 12px; color: #64748b; margin-top: 4px;">{{ store.floor.map_notes }}</p>
-            {% endif %}
+            <aside style="border-left: 1px solid var(--border); padding-left: 28px; display: flex; flex-direction: column; gap: 22px;">
+                <div>
+                    <div class="stat-label">Floor &amp; Wing Notes</div>
+                    <p style="font-size: 15px; font-weight: 600; color: var(--ink); margin-top: 6px;">{{ store.floor.name }}</p>
+                    {% if store.floor.map_notes %}
+                        <p style="font-size: 13.5px; color: var(--ink-muted); margin-top: 4px; line-height: 1.5;">{{ store.floor.map_notes }}</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <div class="stat-label">Operating Hours</div>
+                    <p style="font-size: 15px; font-weight: 600; color: var(--ink); margin-top: 6px;">{{ store.operating_hours }}</p>
+                    <p style="font-size: 13px; margin-top: 4px; display: flex; align-items: center; gap: 6px;">
+                        {% if store.is_open %}
+                            <span class="status-dot status-open"></span>
+                            <span style="color: #15803d; font-weight: 600;">Open now</span>
+                        {% else %}
+                            <span class="status-dot status-closed"></span>
+                            <span style="color: var(--danger); font-weight: 600;">Temporarily closed</span>
+                        {% endif %}
+                    </p>
+                </div>
+                <div>
+                    <a href="{% url 'directory:mall_list' %}" class="auth-link" style="font-size: 13.5px;">Browse all Malls &amp; Floors &rarr;</a>
+                </div>
+            </aside>
         </div>
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;">
-            <label>Hours &amp; Status</label>
-            <p style="font-size: 14px; color: #334155;">{{ store.operating_hours }}</p>
-            <p style="font-size: 12px; margin-top: 4px;">
-                {% if store.is_open %}
-                    <span style="color: #15803d; font-weight: 600;">Open</span>
-                {% else %}
-                    <span style="color: #b91c1c; font-weight: 600;">Temporarily Closed</span>
-                {% endif %}
-            </p>
-        </div>
-    </div>
-
-    <div class="card-footer" style="display: flex; justify-content: space-between;">
-        <a href="{% url 'directory:store_list' %}" class="auth-link">&larr; Back to Store Directory</a>
-        <a href="{% url 'directory:mall_list' %}" class="auth-link">Browse Malls &amp; Floors</a>
-    </div>
-</div>
+    </section>
+</main>
 {% endblock %}
