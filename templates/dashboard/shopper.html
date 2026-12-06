@@ -1,46 +1,84 @@
 {% extends 'base.html' %}
 
-{% block title %}Shopper Dashboard - Tultol{% endblock %}
+{% block title %}Shopper Dashboard — Tultol{% endblock %}
 
-{% block content %}
-<div class="card" style="max-width: 600px; margin: 0 auto;">
-    <h2>🛍️ Shopper Dashboard</h2>
-    <p class="card-subtitle">Welcome, <strong>{{ user.username }}</strong>! Start navigating your mall.</p>
-
-    <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; padding: 14px 16px; border-radius: 8px; margin-bottom: 20px;">
-        <p style="font-size: 13px; color: #166534;">
-            🔒 <strong>Shopper Access Only.</strong> This dashboard is restricted to Shopper accounts. Mall Admins have a separate dashboard.
-        </p>
-    </div>
-
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-        <a href="{% url 'directory:mall_list' %}" style="text-decoration: none; color: inherit; background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 8px; display: block;">
-            <h4 style="font-size: 14px; margin-bottom: 4px; color: #0f766e;">🗺️ Malls &amp; Floor Maps</h4>
-            <p style="font-size: 12px; color: #64748b;">Browse Metro Cebu malls, levels, and floor notes.</p>
-        </a>
-        <a href="{% url 'directory:store_list' %}" style="text-decoration: none; color: inherit; background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 8px; display: block;">
-            <h4 style="font-size: 14px; margin-bottom: 4px; color: #0f766e;">🔍 Store Search</h4>
-            <p style="font-size: 12px; color: #64748b;">Find stores, restrooms, ATMs, and indoor directions.</p>
-        </a>
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 8px;">
-            <h4 style="font-size: 14px; margin-bottom: 4px;">🚗 Parking Pin Saver</h4>
-            <p style="font-size: 12px; color: #64748b;">Save your vehicle pillar code and parking level.</p>
+{% block full_content %}
+<main style="flex: 1;">
+    <section class="page-band page-band-dark">
+        <div class="page-inner" style="display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap;">
+            <div>
+                <div class="hero-eyebrow">Shopper Workspace</div>
+                <h2 style="font-size: 30px; color: #ffffff; margin-bottom: 6px;">Welcome back, {{ user.first_name|default:user.username }}</h2>
+                <p style="font-size: 15px; color: rgba(255,255,255,0.84);">Find stores, check floor levels, and follow landmark directions across Metro Cebu malls.</p>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <a href="{% url 'directory:store_list' %}" class="btn-hero">Explore Directory</a>
+                <a href="{% url 'directory:saved_list' %}" class="btn-nav" style="background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.3);">My Saved Stores</a>
+            </div>
         </div>
-        <a href="{% url 'directory:saved_list' %}" style="text-decoration: none; color: inherit; background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 8px; display: block;">
-            <h4 style="font-size: 14px; margin-bottom: 4px; color: #0f766e;">📌 Saved Stores</h4>
-            <p style="font-size: 12px; color: #64748b;">Bookmark your favorite shops and manage visit notes.</p>
-        </a>
-    </div>
+    </section>
 
-    <div class="card-footer" style="display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-size: 13px; color: #64748b;">Role: <strong>Shopper</strong> &bull; {{ user.email }}</span>
-        <div style="display: flex; gap: 10px; align-items: center;">
-            <a href="{% url 'accounts:profile' %}" class="auth-link" style="font-size: 14px;">My Profile</a>
-            <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
-                {% csrf_token %}
-                <button type="submit" class="btn-nav btn-logout">Sign Out</button>
-            </form>
+    <section class="page-band page-band-white">
+        <div class="page-inner">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 36px;">
+                <a href="{% url 'directory:store_list' %}" style="text-decoration: none; color: inherit; display: block;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                        <span class="tile-icon">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <span class="badge">Live</span>
+                    </div>
+                    <h4 style="font-size: 17px; margin-bottom: 6px; color: var(--ink);">Store Search &rarr;</h4>
+                    <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.55;">Search by store name, unit code, or category and get indoor landmark directions.</p>
+                </a>
+
+                <a href="{% url 'directory:mall_list' %}" style="text-decoration: none; color: inherit; display: block;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                        <span class="tile-icon">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+                        </span>
+                        <span class="badge">Live</span>
+                    </div>
+                    <h4 style="font-size: 17px; margin-bottom: 6px; color: var(--ink);">Malls &amp; Floor Levels &rarr;</h4>
+                    <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.55;">Browse SM Seaside, Ayala Center, and SM City Cebu levels and wing notes.</p>
+                </a>
+
+                <a href="{% url 'directory:saved_list' %}" style="text-decoration: none; color: inherit; display: block;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                        <span class="tile-icon tile-icon-warm">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+                        </span>
+                        <span class="badge badge-warm">Personal</span>
+                    </div>
+                    <h4 style="font-size: 17px; margin-bottom: 6px; color: var(--ink);">My Saved Stores &rarr;</h4>
+                    <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.55;">Keep quick bookmarks of favorite shops and attach your own visit reminders.</p>
+                </a>
+
+                <div style="opacity: 0.62;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                        <span class="tile-icon tile-icon-neutral">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                        </span>
+                        <span class="badge badge-neutral">Future Work</span>
+                    </div>
+                    <h4 style="font-size: 17px; margin-bottom: 6px; color: var(--ink);">Parking Pin Saver</h4>
+                    <p style="font-size: 14px; color: var(--ink-muted); line-height: 1.55;">Save your vehicle's parking zone and pillar code for easy return.</p>
+                </div>
+            </div>
         </div>
-    </div>
-</div>
+    </section>
+
+    <section class="page-band" style="padding-top: 24px; padding-bottom: 24px;">
+        <div class="page-inner" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13.5px; color: var(--ink-muted);">
+            <span>Signed in as <strong>{{ user.username }}</strong> &middot; Shopper &middot; {{ user.email }}</span>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <a href="{% url 'accounts:profile' %}" class="btn-secondary">My Profile</a>
+                <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-nav btn-logout">Sign Out</button>
+                </form>
+            </div>
+        </div>
+    </section>
+</main>
 {% endblock %}
